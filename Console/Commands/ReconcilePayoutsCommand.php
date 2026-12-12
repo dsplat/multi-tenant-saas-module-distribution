@@ -79,6 +79,11 @@ class ReconcilePayoutsCommand extends Command
                         $service->reconcile($tenantId, (int) $order->payout_order_id);
                     } catch (\Throwable $e) {
                         $failed++;
+                        try {
+                            $service->deferFailedReconciliation($order);
+                        } catch (\Throwable $scheduleError) {
+                            report($scheduleError);
+                        }
                         Log::error('Distribution: payout reconcile failed', [
                             'tenant_id' => $tenantId,
                             'payout_order_id' => $order->payout_order_id,

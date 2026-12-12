@@ -198,6 +198,11 @@ class WithdrawalService
 
             $accountInfo = array_merge($this->buildAccountInfo($withdrawal), $accountOverride);
 
+            // 与收款账户一起固定付款方身份；凭据仍由同商户的当前配置提供，允许轮换。
+            if ($payoutConfig->channel === PayoutConfig::CHANNEL_WECHAT_TRANSFER) {
+                $accountInfo['payer'] = $this->wechatPayer($payoutConfig);
+            }
+
             $payoutOrder = PayoutOrder::create([
                 'tenant_id' => $tenantId,
                 'withdrawal_id' => $withdrawal->withdrawal_id,
@@ -213,14 +218,11 @@ class WithdrawalService
             return [$withdrawal->fresh(), $payoutOrder, true];
         });
 
-        // 已有打款单的渠道必须与当前租户配置一致：渠道切换后用新配置的驱动重试，
-        // 会把人工单送进自动转账，或用错商户身份查单。显式失败，要求先恢复原渠道配置。
-        if ($payoutOrder->channel !== $payoutConfig->channel) {
-            throw new UnprocessableEntityHttpException(
-                'Payout channel changed since the order was created; restore the original channel config before retrying'
-            );
+        if ($payoutOrder->status === PayoutOrder::STATUS_SUCCESS) {
+            return $withdrawal;
         }
 
+        $this->assertOriginalPayer($payoutOrder, $payoutConfig);
         $driver = $this->driverResolver->resolve($payoutOrder->channel);
 
         // 手动渠道：不自动打款，等待人工确认
@@ -269,14 +271,13 @@ class WithdrawalService
             return $withdrawal;
         }
 
-        $payoutConfig = $this->payoutConfigService->getConfig($tenantId);
-
-        if ($payoutConfig->channel !== $order->channel) {
-            throw new UnprocessableEntityHttpException(
-                'Payout channel changed since the order was created; restore the original channel config before reconciling'
-            );
+        // 发送前中断的订单只能由 payout() 按原商户单号重提，查单不得改变其状态。
+        if ($order->status === PayoutOrder::STATUS_PENDING) {
+            throw new UnprocessableEntityHttpException('Pending payout must be submitted before reconciliation');
         }
 
+        $payoutConfig = $this->payoutConfigService->getConfig($tenantId);
+        $this->assertOriginalPayer($order, $payoutConfig);
         $driver = $this->driverResolver->resolve($order->channel);
 
         if (! $driver->isAutomatic()) {
@@ -587,6 +588,51 @@ class WithdrawalService
         }, 3);
 
         return $this->reloadWithdrawal($order);
+    }
+
+    private function wechatPayer(PayoutConfig $config): array
+    {
+        return [
+            'merchant_id' => (string) $config->merchant_id,
+            'app_id' => (string) ($config->extra['app_id'] ?? ''),
+        ];
+    }
+
+    private function assertOriginalPayer(PayoutOrder $order, PayoutConfig $config): void
+    {
+        if ($order->channel !== $config->channel) {
+            throw new UnprocessableEntityHttpException('Payout channel changed; restore the original channel config');
+        }
+
+        if ($order->channel !== PayoutConfig::CHANNEL_WECHAT_TRANSFER) {
+            return;
+        }
+
+        $payer = $order->account_info['payer'] ?? null;
+        if (! is_array($payer)) {
+            // 历史单不能根据当前商户猜测原交易身份。
+            throw new UnprocessableEntityHttpException('Original payout merchant unknown; manual review required');
+        }
+
+        $current = $this->wechatPayer($config);
+        if (($payer['merchant_id'] ?? null) !== $current['merchant_id']
+            || ($payer['app_id'] ?? null) !== $current['app_id']) {
+            throw new UnprocessableEntityHttpException('Payout merchant or app changed; restore the original merchant config');
+        }
+    }
+
+    /** 仅退避本轮读到的在途单，避免覆盖并发对账已经写入的终态或更新的计划。 */
+    public function deferFailedReconciliation(PayoutOrder $order): void
+    {
+        $attempts = (int) $order->reconcile_attempts + 1;
+        PayoutOrder::whereKey($order->getKey())
+            ->where('tenant_id', $order->tenant_id)
+            ->where('status', PayoutOrder::STATUS_PROCESSING)
+            ->where('reconcile_attempts', $order->reconcile_attempts)
+            ->update([
+                'reconcile_attempts' => $attempts,
+                'next_reconcile_at' => now()->addMinutes($this->reconcileBackoffMinutes($attempts)),
+            ]);
     }
 
     /**
