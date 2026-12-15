@@ -12,7 +12,7 @@
     "php": "^8.3",
     "dsplat/multi-tenant-saas": "^1.0 || ^2.0 || ^3.0",
     "dsplat/multi-tenant-saas-base": "^3.6",
-    "yansongda/pay": "^3.7",
+    "yansongda/pay": "^3.7.21",
     "dsplat/multi-tenant-saas-module-channel": "^3.6",
     "dsplat/multi-tenant-saas-module-order": "^3.6"
   },
