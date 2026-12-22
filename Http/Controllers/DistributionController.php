@@ -13,6 +13,7 @@ use MultiTenantSaas\Modules\Distribution\Models\Withdrawal;
 use MultiTenantSaas\Modules\Distribution\Services\CommissionRuleService;
 use MultiTenantSaas\Modules\Distribution\Services\DistributionConfigService;
 use MultiTenantSaas\Modules\Distribution\Services\DistributionRelationService;
+use MultiTenantSaas\Modules\Distribution\Services\DistributionTenant;
 use MultiTenantSaas\Modules\Distribution\Services\PayoutConfigService;
 use MultiTenantSaas\Modules\Distribution\Services\WithdrawalService;
 use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
@@ -37,7 +38,7 @@ class DistributionController extends BaseController
     public function distributors(Request $request): JsonResponse
     {
         $tenantId = (int) TenantContext::getId();
-        TenantContext::setTenantId((string) $tenantId);
+        DistributionTenant::requireCurrent($tenantId);
 
         $query = Distributor::where('tenant_id', $tenantId)->with('parent');
 
@@ -67,7 +68,7 @@ class DistributionController extends BaseController
     public function distributorDetail($id): JsonResponse
     {
         $tenantId = (int) TenantContext::getId();
-        TenantContext::setTenantId((string) $tenantId);
+        DistributionTenant::requireCurrent($tenantId);
 
         $distributor = Distributor::where('distributor_id', $id)
             ->where('tenant_id', $tenantId)
@@ -92,7 +93,7 @@ class DistributionController extends BaseController
     public function distributorTree(Request $request): JsonResponse
     {
         $tenantId = (int) TenantContext::getId();
-        TenantContext::setTenantId((string) $tenantId);
+        DistributionTenant::requireCurrent($tenantId);
 
         $rootId = $request->input('rootId');
 

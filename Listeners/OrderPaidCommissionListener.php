@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MultiTenantSaas\Modules\Distribution\Listeners;
 
+use MultiTenantSaas\Context\TenantContext;
 use MultiTenantSaas\Modules\Distribution\Services\CommissionEngine;
 use MultiTenantSaas\Modules\Order\Events\OrderPaid;
 
@@ -21,6 +22,6 @@ class OrderPaidCommissionListener
 
     public function handle(OrderPaid $event): void
     {
-        $this->engine->handleOrderPaid($event);
+        TenantContext::runInTenant($event->tenantId, fn () => $this->engine->handleOrderPaid($event));
     }
 }

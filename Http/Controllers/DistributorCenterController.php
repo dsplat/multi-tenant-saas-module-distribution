@@ -14,6 +14,7 @@ use MultiTenantSaas\Modules\Distribution\Models\CommissionRecord;
 use MultiTenantSaas\Modules\Distribution\Models\Distributor;
 use MultiTenantSaas\Modules\Distribution\Services\DistributionConfigService;
 use MultiTenantSaas\Modules\Distribution\Services\DistributionRelationService;
+use MultiTenantSaas\Modules\Distribution\Services\DistributionTenant;
 use MultiTenantSaas\Modules\Distribution\Services\DistributorLedgerService;
 use MultiTenantSaas\Modules\Distribution\Services\WithdrawalService;
 use MultiTenantSaas\Modules\Distribution\Support\DistributorProfile;
@@ -197,7 +198,7 @@ class DistributorCenterController extends BaseController
     public function commissions(Request $request): JsonResponse
     {
         $tenantId = (int) TenantContext::getId();
-        TenantContext::setTenantId((string) $tenantId);
+        DistributionTenant::requireCurrent($tenantId);
 
         $distributor = $this->resolveDistributor($request);
 

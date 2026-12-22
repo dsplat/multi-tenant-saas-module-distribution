@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MultiTenantSaas\Modules\Distribution\Services;
 
-use MultiTenantSaas\Context\TenantContext;
 use MultiTenantSaas\Modules\Distribution\Models\PayoutConfig;
 
 /**
@@ -19,7 +18,7 @@ class PayoutConfigService
      */
     public function getConfig(int $tenantId): PayoutConfig
     {
-        TenantContext::setTenantId((string) $tenantId);
+        DistributionTenant::requireCurrent($tenantId);
 
         return PayoutConfig::where('tenant_id', $tenantId)->first()
             ?? new PayoutConfig(['tenant_id' => $tenantId, 'channel' => PayoutConfig::CHANNEL_MANUAL, 'status' => 'enabled']);
@@ -32,7 +31,7 @@ class PayoutConfigService
      */
     public function updateConfig(int $tenantId, array $data): PayoutConfig
     {
-        TenantContext::setTenantId((string) $tenantId);
+        DistributionTenant::requireCurrent($tenantId);
 
         $config = PayoutConfig::firstOrNew(['tenant_id' => $tenantId]);
 

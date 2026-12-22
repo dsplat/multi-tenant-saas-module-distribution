@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MultiTenantSaas\Modules\Distribution\Services;
 
-use MultiTenantSaas\Context\TenantContext;
 use MultiTenantSaas\Modules\Distribution\Models\DistributionConfig;
 
 /**
@@ -34,7 +33,7 @@ class DistributionConfigService
      */
     public function getConfig(int $tenantId): array
     {
-        TenantContext::setTenantId((string) $tenantId);
+        DistributionTenant::requireCurrent($tenantId);
 
         $config = DistributionConfig::where('tenant_id', $tenantId)->first();
 
@@ -59,7 +58,7 @@ class DistributionConfigService
      */
     public function getModel(int $tenantId): DistributionConfig
     {
-        TenantContext::setTenantId((string) $tenantId);
+        DistributionTenant::requireCurrent($tenantId);
 
         return DistributionConfig::where('tenant_id', $tenantId)->first()
             ?? new DistributionConfig(array_merge(self::DEFAULTS, ['tenant_id' => $tenantId]));
@@ -70,7 +69,7 @@ class DistributionConfigService
      */
     public function updateConfig(int $tenantId, array $data): DistributionConfig
     {
-        TenantContext::setTenantId((string) $tenantId);
+        DistributionTenant::requireCurrent($tenantId);
 
         $config = DistributionConfig::firstOrNew(['tenant_id' => $tenantId]);
 

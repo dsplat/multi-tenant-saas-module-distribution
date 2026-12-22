@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MultiTenantSaas\Modules\Distribution\Services;
 
 use Illuminate\Support\Facades\DB;
-use MultiTenantSaas\Context\TenantContext;
 use MultiTenantSaas\Modules\Distribution\Contracts\PayoutDriverContract;
 use MultiTenantSaas\Modules\Distribution\Contracts\PayoutStatusQueryContract;
 use MultiTenantSaas\Modules\Distribution\Models\Distributor;
@@ -38,7 +37,7 @@ class WithdrawalService
      */
     public function request(int $tenantId, int $distributorId, array $data): Withdrawal
     {
-        TenantContext::setTenantId((string) $tenantId);
+        DistributionTenant::requireCurrent($tenantId);
 
         $config = $this->configService->getConfig($tenantId);
 
@@ -94,7 +93,7 @@ class WithdrawalService
      */
     public function audit(int $tenantId, int $withdrawalId, bool $approved, ?string $remark = null): Withdrawal
     {
-        TenantContext::setTenantId((string) $tenantId);
+        DistributionTenant::requireCurrent($tenantId);
 
         return DB::transaction(function () use ($tenantId, $withdrawalId, $approved, $remark) {
             $withdrawal = $this->findLocked($tenantId, $withdrawalId);
@@ -145,7 +144,7 @@ class WithdrawalService
      */
     public function payout(int $tenantId, int $withdrawalId, array $accountOverride = []): Withdrawal
     {
-        TenantContext::setTenantId((string) $tenantId);
+        DistributionTenant::requireCurrent($tenantId);
 
         $payoutConfig = $this->payoutConfigService->getConfig($tenantId);
 
@@ -253,7 +252,7 @@ class WithdrawalService
      */
     public function reconcile(int $tenantId, int $payoutOrderId): Withdrawal
     {
-        TenantContext::setTenantId((string) $tenantId);
+        DistributionTenant::requireCurrent($tenantId);
 
         $order = PayoutOrder::where('payout_order_id', $payoutOrderId)->first();
 
@@ -292,7 +291,7 @@ class WithdrawalService
      */
     public function reconcileByWithdrawal(int $tenantId, int $withdrawalId): Withdrawal
     {
-        TenantContext::setTenantId((string) $tenantId);
+        DistributionTenant::requireCurrent($tenantId);
 
         $withdrawal = $this->find($tenantId, $withdrawalId);
 
@@ -311,7 +310,7 @@ class WithdrawalService
      */
     public function confirmPaid(int $tenantId, int $withdrawalId, ?string $channelTradeNo = null): Withdrawal
     {
-        TenantContext::setTenantId((string) $tenantId);
+        DistributionTenant::requireCurrent($tenantId);
 
         return DB::transaction(function () use ($tenantId, $withdrawalId, $channelTradeNo) {
             $withdrawal = $this->findLocked($tenantId, $withdrawalId);
@@ -362,7 +361,7 @@ class WithdrawalService
      */
     public function paginate(int $tenantId, array $filters = [], int $perPage = 20): array
     {
-        TenantContext::setTenantId((string) $tenantId);
+        DistributionTenant::requireCurrent($tenantId);
 
         $query = Withdrawal::where('tenant_id', $tenantId)->with('distributor');
 
@@ -388,7 +387,7 @@ class WithdrawalService
 
     public function find(int $tenantId, int $withdrawalId): Withdrawal
     {
-        TenantContext::setTenantId((string) $tenantId);
+        DistributionTenant::requireCurrent($tenantId);
 
         return Withdrawal::where('withdrawal_id', $withdrawalId)
             ->where('tenant_id', $tenantId)
@@ -624,6 +623,7 @@ class WithdrawalService
     /** 仅退避本轮读到的在途单，避免覆盖并发对账已经写入的终态或更新的计划。 */
     public function deferFailedReconciliation(PayoutOrder $order): void
     {
+        DistributionTenant::requireCurrent($order->tenant_id);
         $attempts = (int) $order->reconcile_attempts + 1;
         PayoutOrder::whereKey($order->getKey())
             ->where('tenant_id', $order->tenant_id)

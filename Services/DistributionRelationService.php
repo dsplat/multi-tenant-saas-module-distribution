@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MultiTenantSaas\Modules\Distribution\Services;
 
-use MultiTenantSaas\Context\TenantContext;
 use MultiTenantSaas\Modules\Distribution\Models\DistributionRelation;
 use MultiTenantSaas\Modules\Distribution\Models\Distributor;
 use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
@@ -33,7 +32,7 @@ class DistributionRelationService
      */
     public function bindCustomer(int $tenantId, int $userId, int $distributorId, ?string $source = null): DistributionRelation
     {
-        TenantContext::setTenantId((string) $tenantId);
+        DistributionTenant::requireCurrent($tenantId);
 
         $distributor = Distributor::where('distributor_id', $distributorId)
             ->where('tenant_id', $tenantId)
@@ -82,7 +81,7 @@ class DistributionRelationService
      */
     public function getCustomerDistributor(int $tenantId, int $userId): ?Distributor
     {
-        TenantContext::setTenantId((string) $tenantId);
+        DistributionTenant::requireCurrent($tenantId);
 
         $relation = DistributionRelation::where('tenant_id', $tenantId)
             ->where('user_id', $userId)
@@ -110,7 +109,7 @@ class DistributionRelationService
      */
     public function getUplineChain(int $tenantId, int $buyerUserId): array
     {
-        TenantContext::setTenantId((string) $tenantId);
+        DistributionTenant::requireCurrent($tenantId);
 
         $maxLevel = (int) $this->configService->getConfig($tenantId)['max_level'];
         $maxLevel = min($maxLevel, 2); // 合规锁定
@@ -144,7 +143,7 @@ class DistributionRelationService
      */
     public function getTeamTree(int $tenantId, int $distributorId): array
     {
-        TenantContext::setTenantId((string) $tenantId);
+        DistributionTenant::requireCurrent($tenantId);
 
         $direct = Distributor::where('tenant_id', $tenantId)
             ->where('parent_id', $distributorId)
@@ -178,7 +177,7 @@ class DistributionRelationService
      */
     public function apply(int $tenantId, array $data): Distributor
     {
-        TenantContext::setTenantId((string) $tenantId);
+        DistributionTenant::requireCurrent($tenantId);
 
         $config = $this->configService->getConfig($tenantId);
         if (! $config['enabled']) {
@@ -235,7 +234,7 @@ class DistributionRelationService
      */
     public function audit(int $tenantId, int $distributorId, bool $approved, ?string $remark = null): Distributor
     {
-        TenantContext::setTenantId((string) $tenantId);
+        DistributionTenant::requireCurrent($tenantId);
 
         $distributor = Distributor::where('distributor_id', $distributorId)
             ->where('tenant_id', $tenantId)
@@ -255,7 +254,7 @@ class DistributionRelationService
      */
     public function setStatus(int $tenantId, int $distributorId, string $status): Distributor
     {
-        TenantContext::setTenantId((string) $tenantId);
+        DistributionTenant::requireCurrent($tenantId);
 
         $distributor = Distributor::where('distributor_id', $distributorId)
             ->where('tenant_id', $tenantId)

@@ -37,6 +37,13 @@ class ReconcilePayoutsCommand extends Command
         $statuses = [PayoutOrder::STATUS_PROCESSING];
 
         $tenantOption = $this->option('tenant');
+        if (TenantContext::isTenantAccessDenied()
+            || (TenantContext::hasExplicitTenant()
+                && (TenantContext::getId() === null || (string) $tenantOption !== TenantContext::getId()))) {
+            $this->error('对账范围与当前租户上下文冲突');
+
+            return self::FAILURE;
+        }
         $tenantIds = $tenantOption !== null && $tenantOption !== ''
             ? [(int) $tenantOption]
             : TenantScope::allowUnscoped(fn () => PayoutOrder::query()
@@ -55,9 +62,8 @@ class ReconcilePayoutsCommand extends Command
         $processed = 0;
         $failed = 0;
 
-        try {
-            foreach ($tenantIds as $tenantId) {
-                TenantContext::setTenantId((string) $tenantId);
+        foreach ($tenantIds as $tenantId) {
+            TenantContext::runInTenant($tenantId, function () use ($tenantId, $statuses, $cutoff, $limit, $service, &$processed, &$failed): void {
 
                 $orders = PayoutOrder::where('tenant_id', $tenantId)
                     ->whereIn('status', $statuses)
@@ -93,9 +99,7 @@ class ReconcilePayoutsCommand extends Command
                         $this->error("reconcile failed: tenant={$tenantId} payout_order={$order->payout_order_id} {$e->getMessage()}");
                     }
                 }
-            }
-        } finally {
-            TenantContext::clear();
+            });
         }
 
         $this->info("distribution:reconcile-payouts processed={$processed} failed={$failed}");

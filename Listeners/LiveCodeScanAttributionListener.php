@@ -9,7 +9,6 @@ use MultiTenantSaas\Context\TenantContext;
 use MultiTenantSaas\Modules\Channel\Events\LiveCodeScanned;
 use MultiTenantSaas\Modules\Distribution\Models\DistributionRelation;
 use MultiTenantSaas\Modules\Distribution\Services\DistributionRelationService;
-use MultiTenantSaas\Scopes\TenantScope;
 use Throwable;
 
 /**
@@ -46,28 +45,29 @@ class LiveCodeScanAttributionListener
         $userId = (int) $userId;
         $tenantId = (int) $event->tenantId;
 
-        TenantContext::setTenantId((string) $tenantId);
+        TenantContext::runInTenant($tenantId, function () use ($tenantId, $userId, $distributorId, $event): void {
 
-        $exists = DistributionRelation::withoutGlobalScope(TenantScope::class)
-            ->where('tenant_id', $tenantId)
-            ->where('user_id', $userId)
-            ->exists();
+            $exists = DistributionRelation::query()
+                ->where('tenant_id', $tenantId)
+                ->where('user_id', $userId)
+                ->exists();
 
-        if ($exists) {
-            return;
-        }
+            if ($exists) {
+                return;
+            }
 
-        try {
-            $this->distribution->bindCustomer($tenantId, $userId, $distributorId, self::SOURCE);
-        } catch (Throwable $e) {
-            // 分销员已冻结/自己扫自己的码 → 业务上就是不绑，不是故障
-            Log::info('[WechatScan] 分销归因未绑定', [
-                'tenant_id' => $tenantId,
-                'live_code_id' => $event->liveCodeId !== null ? (int) $event->liveCodeId : null,
-                'user_id' => $userId,
-                'distributor_id' => $distributorId,
-                'reason' => $e->getMessage(),
-            ]);
-        }
+            try {
+                $this->distribution->bindCustomer($tenantId, $userId, $distributorId, self::SOURCE);
+            } catch (Throwable $e) {
+                // 分销员已冻结/自己扫自己的码 → 业务上就是不绑，不是故障
+                Log::info('[WechatScan] 分销归因未绑定', [
+                    'tenant_id' => $tenantId,
+                    'live_code_id' => $event->liveCodeId !== null ? (int) $event->liveCodeId : null,
+                    'user_id' => $userId,
+                    'distributor_id' => $distributorId,
+                    'reason' => $e->getMessage(),
+                ]);
+            }
+        });
     }
 }

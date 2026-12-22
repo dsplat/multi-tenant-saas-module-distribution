@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MultiTenantSaas\Modules\Distribution\Services;
 
-use MultiTenantSaas\Context\TenantContext;
 use MultiTenantSaas\Modules\Distribution\Models\CommissionRule;
 
 /**
@@ -20,7 +19,7 @@ class CommissionRuleService
      */
     public function create(int $tenantId, array $data): CommissionRule
     {
-        TenantContext::setTenantId((string) $tenantId);
+        DistributionTenant::requireCurrent($tenantId);
 
         return CommissionRule::create([
             'tenant_id' => $tenantId,
@@ -44,7 +43,7 @@ class CommissionRuleService
      */
     public function paginate(int $tenantId, array $filters = [], int $perPage = 20): array
     {
-        TenantContext::setTenantId((string) $tenantId);
+        DistributionTenant::requireCurrent($tenantId);
 
         $query = CommissionRule::where('tenant_id', $tenantId);
 
@@ -74,7 +73,7 @@ class CommissionRuleService
      */
     public function find(int $tenantId, int $ruleId): CommissionRule
     {
-        TenantContext::setTenantId((string) $tenantId);
+        DistributionTenant::requireCurrent($tenantId);
 
         return CommissionRule::where('commission_rule_id', $ruleId)
             ->where('tenant_id', $tenantId)
@@ -86,7 +85,7 @@ class CommissionRuleService
      */
     public function update(int $tenantId, int $ruleId, array $data): CommissionRule
     {
-        TenantContext::setTenantId((string) $tenantId);
+        DistributionTenant::requireCurrent($tenantId);
 
         $rule = $this->find($tenantId, $ruleId);
 
@@ -105,7 +104,7 @@ class CommissionRuleService
      */
     public function setStatus(int $tenantId, int $ruleId, string $status): CommissionRule
     {
-        TenantContext::setTenantId((string) $tenantId);
+        DistributionTenant::requireCurrent($tenantId);
 
         $rule = $this->find($tenantId, $ruleId);
         $rule->update(['status' => $status]);
@@ -118,7 +117,7 @@ class CommissionRuleService
      */
     public function delete(int $tenantId, int $ruleId): bool
     {
-        TenantContext::setTenantId((string) $tenantId);
+        DistributionTenant::requireCurrent($tenantId);
 
         return (bool) $this->find($tenantId, $ruleId)->delete();
     }
@@ -136,7 +135,7 @@ class CommissionRuleService
      */
     public function matchRule(int $tenantId, int $level, array $context = []): ?CommissionRule
     {
-        TenantContext::setTenantId((string) $tenantId);
+        DistributionTenant::requireCurrent($tenantId);
 
         $rules = CommissionRule::where('tenant_id', $tenantId)
             ->where('status', 'enabled')

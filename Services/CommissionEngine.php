@@ -7,7 +7,6 @@ namespace MultiTenantSaas\Modules\Distribution\Services;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use MultiTenantSaas\Context\TenantContext;
 use MultiTenantSaas\Modules\Distribution\Models\CommissionRecord;
 use MultiTenantSaas\Modules\Distribution\Models\Distributor;
 use MultiTenantSaas\Modules\Order\Events\OrderPaid;
@@ -99,7 +98,7 @@ class CommissionEngine
      */
     protected function createCommissionRecord(OrderPaid $event, Distributor $distributor, int $level, int $commission, int $ruleId): ?CommissionRecord
     {
-        TenantContext::setTenantId((string) $event->tenantId);
+        DistributionTenant::requireCurrent($event->tenantId);
 
         try {
             return DB::transaction(function () use ($event, $distributor, $level, $commission, $ruleId) {
@@ -170,7 +169,7 @@ class CommissionEngine
      */
     public function settleDueCommissions(int $tenantId): int
     {
-        TenantContext::setTenantId((string) $tenantId);
+        DistributionTenant::requireCurrent($tenantId);
 
         $settleDays = (int) $this->configService->getConfig($tenantId)['settle_days'];
         $dueTime = now()->subDays($settleDays);
@@ -228,7 +227,7 @@ class CommissionEngine
      */
     public function cancelByOrder(int $tenantId, string $orderType, int $orderId): int
     {
-        TenantContext::setTenantId((string) $tenantId);
+        DistributionTenant::requireCurrent($tenantId);
 
         $records = CommissionRecord::where('tenant_id', $tenantId)
             ->where('order_type', $orderType)

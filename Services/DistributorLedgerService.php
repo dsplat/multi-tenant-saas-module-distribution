@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace MultiTenantSaas\Modules\Distribution\Services;
 
 use Illuminate\Support\Facades\DB;
-use MultiTenantSaas\Context\TenantContext;
 use MultiTenantSaas\Modules\Distribution\Models\Distributor;
 use MultiTenantSaas\Modules\Distribution\Models\DistributorLedger;
 use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
@@ -125,7 +124,7 @@ class DistributorLedgerService
      */
     public function paginate(int $tenantId, int $distributorId, int $perPage = 20): array
     {
-        TenantContext::setTenantId((string) $tenantId);
+        DistributionTenant::requireCurrent($tenantId);
 
         $paginator = DistributorLedger::where('tenant_id', $tenantId)
             ->where('distributor_id', $distributorId)
@@ -157,7 +156,7 @@ class DistributorLedgerService
         ?int $relatedId,
         ?string $description
     ): DistributorLedger {
-        TenantContext::setTenantId((string) $tenantId);
+        DistributionTenant::requireCurrent($tenantId);
 
         return DB::transaction(function () use ($tenantId, $distributorId, $mutator, $type, $amount, $relatedType, $relatedId, $description) {
             /** @var Distributor $distributor */

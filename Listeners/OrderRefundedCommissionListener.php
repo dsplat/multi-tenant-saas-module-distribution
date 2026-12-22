@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MultiTenantSaas\Modules\Distribution\Listeners;
 
 use Illuminate\Support\Facades\Log;
+use MultiTenantSaas\Context\TenantContext;
 use MultiTenantSaas\Modules\Distribution\Services\CommissionEngine;
 use MultiTenantSaas\Modules\Order\Events\OrderRefunded;
 use Throwable;
@@ -24,7 +25,7 @@ class OrderRefundedCommissionListener
     public function handle(OrderRefunded $event): void
     {
         try {
-            $this->engine->cancelByOrder($event->tenantId, $event->orderType, $event->orderId);
+            TenantContext::runInTenant($event->tenantId, fn () => $this->engine->cancelByOrder($event->tenantId, $event->orderType, $event->orderId));
         } catch (Throwable $e) {
             Log::error("Distribution: commission cancel failed, order={$event->orderNo}", [
                 'error' => $e->getMessage(),
